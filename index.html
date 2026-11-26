@@ -542,7 +542,7 @@
       const password = document.getElementById('admin-password').value;
       const { error } = await sb.auth.signInWithPassword({ email, password });
       const errEl = document.getElementById('login-error');
-      if (error) { errEl.textContent = 'Неверный email или пароль'; errEl.classList.remove('hidden'); }
+      if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
       else { errEl.classList.add('hidden'); await checkAuth(); }
     }
 
