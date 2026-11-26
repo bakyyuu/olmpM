@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OlympHub — Хаб для олимпиадников</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .tab-btn.active { background: rgba(99, 102, 241, 0.15); color: #818cf8; }
+    .light .tab-btn.active { color: #4f46e5; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+
+  <!-- Навигация -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-bold text-lg cursor-pointer" onclick="switchTab('dashboard')">
+        <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+          <i data-lucide="trophy" class="w-4 h-4"></i>
+        </span>
+        <span>OlympHub</span>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900">Главная</button>
+        <button data-tab="olympiads" onclick="switchTab('olympiads')" class="tab-btn px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900">Олимпиады</button>
+        <button data-tab="videos" onclick="switchTab('videos')" class="tab-btn px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900">Видеоразборы</button>
+        <button data-tab="resources" onclick="switchTab('resources')" class="tab-btn px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900">Ресурсы</button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button onclick="toggleTheme()" title="Сменить тему" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+          <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+        </button>
+        <button data-tab="admin" onclick="switchTab('admin')" title="Админ-панель" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <i data-lucide="lock" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Мобильное меню -->
+    <div class="md:hidden flex border-t border-slate-200 dark:border-slate-800 overflow-x-auto px-2 py-1.5 gap-1">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Главная</button>
+      <button data-tab="olympiads" onclick="switchTab('olympiads')" class="tab-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Олимпиады</button>
+      <button data-tab="videos" onclick="switchTab('videos')" class="tab-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Видео</button>
+      <button data-tab="resources" onclick="switchTab('resources')" class="tab-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">Ресурсы</button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- 1. ГЛАВНАЯ -->
+    <section id="view-dashboard" class="space-y-8">
+      <div class="rounded-2xl p-6 md:p-10 bg-gradient-to-br from-indigo-600 to-violet-700 text-white shadow-lg">
+        <h1 id="hero-title" class="text-3xl md:text-4xl font-bold mb-3">Олимпиадный Хаб</h1>
+        <p id="hero-subtitle" class="text-indigo-100 max-w-2xl mb-6">Календарь соревнований, разборы задач и лучшие материалы для подготовки.</p>
+        <div class="flex flex-wrap gap-3">
+          <a id="hero-chat-link" href="#" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-indigo-700 font-semibold hover:bg-indigo-50 transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i> Вступить в наш чат
+          </a>
+          <button onclick="switchTab('olympiads')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 font-medium transition">
+            Смотреть календарь
+          </button>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Ближайшие дедлайны -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold flex items-center gap-2">
+              <i data-lucide="clock" class="w-5 h-5 text-indigo-500"></i> Ближайшие дедлайны
+            </h2>
+            <button onclick="switchTab('olympiads')" class="text-xs text-indigo-500 hover:underline">Все →</button>
+          </div>
+          <div id="upcoming-deadlines" class="space-y-3"></div>
+        </div>
+
+        <!-- Задача дня -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between">
+          <div>
+            <h2 class="text-lg font-bold flex items-center gap-2 mb-3">
+              <i data-lucide="sparkles" class="w-5 h-5 text-amber-500"></i> Задача дня
+            </h2>
+            <p id="potd-question" class="text-slate-700 dark:text-slate-300 leading-relaxed mb-4 whitespace-pre-line"></p>
+            <div id="potd-hint-box" class="hidden mb-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-sm">
+              <span class="font-semibold text-amber-500">Подсказка:</span>
+              <p id="potd-hint" class="mt-1 whitespace-pre-line"></p>
+            </div>
+            <div id="potd-solution-box" class="hidden mb-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-sm">
+              <span class="font-semibold text-emerald-500">Решение:</span>
+              <p id="potd-solution" class="mt-1 whitespace-pre-line"></p>
+            </div>
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button onclick="toggleEl('potd-hint-box')" class="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Подсказка</button>
+            <button onclick="toggleEl('potd-solution-box')" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700">Показать решение</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ОЛИМПИАДЫ -->
+    <section id="view-olympiads" class="hidden space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <h2 class="text-2xl font-bold">Календарь олимпиад</h2>
+        <div class="flex flex-wrap gap-2">
+          <input id="olymp-search" oninput="renderOlympiads()" type="text" placeholder="Поиск по названию..." class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+          <select id="olymp-filter-cost" onchange="renderOlympiads()" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <option value="all">Любая цена</option>
+            <option value="free">Только бесплатные</option>
+            <option value="paid">Платные</option>
+          </select>
+          <select id="olymp-filter-format" onchange="renderOlympiads()" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <option value="all">Любой формат</option>
+            <option value="Онлайн">Онлайн</option>
+            <option value="Офлайн">Офлайн</option>
+          </select>
+          <button id="olymp-fav-btn" onclick="toggleFavFilter()" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-1.5">
+            <i data-lucide="star" class="w-4 h-4"></i> Избранное
+          </button>
+        </div>
+      </div>
+      <div id="olympiads-grid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- 3. ВИДЕОРАЗБОРЫ -->
+    <section id="view-videos" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h2 class="text-2xl font-bold">Видеоразборы и лекции</h2>
+        <input id="video-search" oninput="renderVideos()" type="text" placeholder="Поиск видео или тега..." class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+      </div>
+      <div id="videos-grid" class="grid md:grid-cols-2 gap-6"></div>
+    </section>
+
+    <!-- 4. РЕСУРСЫ -->
+    <section id="view-resources" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold">База ресурсов и гайды</h2>
+          <p id="resources-progress-text" class="text-sm text-slate-500 mt-1"></p>
+        </div>
+        <input id="res-search" oninput="renderResources()" type="text" placeholder="Поиск материалов..." class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div id="resources-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <div id="resources-list" class="grid md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 5. АДМИН-ПАНЕЛЬ -->
+    <section id="view-admin" class="hidden space-y-6">
+      <div id="demo-warning" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm">
+        Сейчас включен <b>демо-режим</b>. Чтобы сохранять олимпиады и загружать видео в облако, вставьте свои ключи <code>SUPABASE_URL</code> и <code>SUPABASE_ANON_KEY</code> в файл <code>index.html</code>.
+      </div>
+
+      <!-- Форма входа -->
+      <div id="admin-login-box" class="max-w-md mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+        <h2 class="text-xl font-bold mb-4">Вход для владельца</h2>
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <input id="admin-email" type="email" required placeholder="Email администратора" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent" />
+          <input id="admin-password" type="password" required placeholder="Пароль" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Войти</button>
+          <p id="login-error" class="text-sm text-rose-500 hidden"></p>
+        </form>
+      </div>
+
+      <!-- Панель управления -->
+      <div id="admin-panel" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+          <h2 class="text-2xl font-bold">Панель управления</h2>
+          <button onclick="handleLogout()" class="px-4 py-2 rounded-xl text-sm border border-rose-500/30 text-rose-500 hover:bg-rose-500/10">Выйти</button>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-6">
+          <!-- Добавить олимпиаду -->
+          <form onsubmit="addOlympiad(event)" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h3 class="font-bold text-lg">Добавить олимпиаду</h3>
+            <input name="title" required placeholder="Название (напр. IYMC 2026)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="subject" required placeholder="Предмет (Математика)" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+              <input name="level" placeholder="Уровень (Средний)" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-xs text-slate-500">Дедлайн регистрации</label>
+                <input name="deadline" type="date" required class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500">Дата проведения</label>
+                <input name="event_date" required placeholder="15 декабря" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select name="format" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <option value="Онлайн">Онлайн</option>
+                <option value="Офлайн">Офлайн</option>
+              </select>
+              <select name="is_free" class="px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <option value="true">Бесплатно</option>
+                <option value="false">Платно</option>
+              </select>
+            </div>
+            <input name="url" type="url" required placeholder="Ссылка на сайт (https://...)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <textarea name="description" rows="2" placeholder="Короткое описание..." class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent"></textarea>
+            <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Опубликовать олимпиаду</button>
+          </form>
+
+          <!-- Добавить видео -->
+          <form onsubmit="addVideo(event)" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h3 class="font-bold text-lg">Добавить видеоразбор</h3>
+            <input name="title" required placeholder="Название видео" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <input name="tag" required placeholder="Тег (напр. Разбор задач, Теория)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <select name="video_type" onchange="toggleVideoInput(this.value)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+              <option value="youtube">Ссылка на YouTube</option>
+              <option value="upload">Загрузить видеофайл (MP4/WebM)</option>
+            </select>
+            <input id="video-url-input" name="video_url" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <input id="video-file-input" name="video_file" type="file" accept="video/*" class="hidden w-full text-sm file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white" />
+            <textarea name="description" rows="2" placeholder="Описание видео..." class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent"></textarea>
+            <button id="video-submit-btn" type="submit" class="w-full py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Опубликовать видео</button>
+          </form>
+
+          <!-- Добавить ресурс -->
+          <form onsubmit="addResource(event)" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h3 class="font-bold text-lg">Добавить ресурс / PDF / гайд</h3>
+            <input name="title" required placeholder="Название материала" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <input name="tag" required placeholder="Тег (С нуля, Продвинутый, Архивы)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <input name="url" type="url" placeholder="Ссылка на сайт/учебник (если не загружаете файл)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <div>
+              <label class="text-xs text-slate-500">Или прикрепить PDF-файл:</label>
+              <input name="pdf_file" type="file" accept=".pdf" class="w-full mt-1 text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white" />
+            </div>
+            <textarea name="description" rows="2" placeholder="Кратко: чем полезен материал?" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent"></textarea>
+            <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Добавить ресурс</button>
+          </form>
+
+          <!-- Задача дня и настройки -->
+          <form onsubmit="saveSettings(event)" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h3 class="font-bold text-lg">Настройки и «Задача дня»</h3>
+            <input id="set-welcome-title" name="welcome_title" placeholder="Заголовок на главной" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <input id="set-chat-url" name="chat_url" type="url" placeholder="Ссылка на чат (WhatsApp/Telegram)" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent" />
+            <textarea id="set-potd-q" name="potd_question" rows="2" placeholder="Текст задачи дня" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent"></textarea>
+            <textarea id="set-potd-h" name="potd_hint" rows="2" placeholder="Подсказка" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent"></textarea>
+            <textarea id="set-potd-s" name="potd_solution" rows="2" placeholder="Полное решение" class="w-full px-3 py-2 rounded-xl text-sm border border-slate-200 dark:border-slate-700 bg-transparent"></textarea>
+            <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Сохранить настройки</button>
+          </form>
+        </div>
+
+        <!-- Быстрое удаление записей -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <h3 class="font-bold text-lg mb-3">Управление опубликованным контентом</h3>
+          <div id="admin-items-list" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ================= НАСТРОЙКИ SUPABASE =================
+    const SUPABASE_URL = 'https://lbwxjippplqaltspeknb.supabase.co/rest/v1/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_C9HWhuWNQhy_ZMTT8YvZNQ_p3prhxH0';
+    // ======================================================
+
+    const isConfigured = SUPABASE_URL.startsWith('http') && !SUPABASE_URL.includes('ВСТАВЬ');
+    const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    let state = {
+      olympiads: [],
+      videos: [],
+      resources: [],
+      settings: {},
+      onlyFavs: false,
+      favs: JSON.parse(localStorage.getItem('olymp_favs') || '[]'),
+      doneRes: JSON.parse(localStorage.getItem('res_done') || '[]'),
+      user: null
+    };
+
+    const DEMO = {
+      settings: {
+        welcome_title: 'Олимпиадный Хаб',
+        welcome_subtitle: 'Календарь соревнований, разборы сложных задач и проверенные материалы в одном месте.',
+        chat_url: 'https://whatsapp.com',
+        potd_question: 'Найдите все целые числа n, при которых дробь (n + 5) / (n - 1) является целым числом.',
+        potd_hint: 'Выделите целую часть: (n + 5) / (n - 1) = 1 + 6 / (n - 1).',
+        potd_solution: 'Чтобы дробь была целой, (n - 1) должно быть делителем числа 6. Делители 6: ±1, ±2, ±3, ±6. Отсюда n ∈ {-5, -2, -1, 0, 2, 3, 4, 7}.'
+      },
+      olympiads: [
+        { id: 1, title: 'International Youth Math Challenge', subject: 'Математика', deadline: '2026-12-15', event_date: 'Декабрь 2026', format: 'Онлайн', is_free: true, level: 'Средний', description: 'Международная онлайн-олимпиада с отборочным туром и сертификатами.', url: 'https://iymc.info' },
+        { id: 2, title: 'Всесибирская открытая олимпиада', subject: 'Физика', deadline: '2026-12-28', event_date: 'Январь 2027', format: 'Онлайн', is_free: true, level: 'Продвинутый', description: 'Отборочный этап проходит дистанционно, задачи классического формата.', url: 'https://sesc.nsu.ru' }
+      ],
+      videos: [
+        { id: 1, title: 'Как решать задачи на инварианты за 15 минут', tag: 'Теория', description: 'Базовый разбор главной идеи олимпиадной комбинаторики.', video_type: 'youtube', video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+      ],
+      resources: [
+        { id: 1, title: 'Art of Problem Solving (AoPS) Wiki', tag: 'Продвинутый', description: 'Крупнейший архив задач и решений международных олимпиад.', url: 'https://artofproblemsolving.com/wiki' },
+        { id: 2, title: 'Problems.ru — База задач по темам', tag: 'С нуля', description: 'Удобный поиск задач по сложности, классу и конкретной теме.', url: 'https://problems.ru' }
+      ]
+    };
+
+    const esc = (s = '') => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+    function getYoutubeEmbed(url) {
+      const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/);
+      return m ? `https://www.youtube.com/embed/${m[1]}` : null;
+    }
+
+    function daysLeft(dateStr) {
+      const diff = Math.ceil((new Date(dateStr) - new Date().setHours(0,0,0,0)) / 86400000);
+      if (diff < 0) return { text: 'Завершена', cls: 'bg-slate-500/20 text-slate-400' };
+      if (diff === 0) return { text: 'Сегодня!', cls: 'bg-rose-500/20 text-rose-400' };
+      if (diff <= 5) return { text: `Осталось ${diff} дн.`, cls: 'bg-amber-500/20 text-amber-400' };
+      return { text: `Через ${diff} дн.`, cls: 'bg-emerald-500/20 text-emerald-400' };
+    }
+
+    // Тема
+    function initTheme() {
+      const saved = localStorage.getItem('theme') || 'dark';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    }
+
+    // Вкладки
+    function switchTab(tab) {
+      ['dashboard', 'olympiads', 'videos', 'resources', 'admin'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      lucide.createIcons();
+    }
+
+    function toggleEl(id) { document.getElementById(id).classList.toggle('hidden'); }
+
+    // Загрузка данных
+    async function loadData() {
+      if (!isConfigured) {
+        state.olympiads = DEMO.olympiads;
+        state.videos = DEMO.videos;
+        state.resources = DEMO.resources;
+        state.settings = DEMO.settings;
+        document.getElementById('demo-warning').classList.remove('hidden');
+      } else {
+        const [o, v, r, s] = await Promise.all([
+          sb.from('olympiads').select('*').order('deadline', { ascending: true }),
+          sb.from('videos').select('*').order('created_at', { ascending: false }),
+          sb.from('resources').select('*').order('created_at', { ascending: false }),
+          sb.from('site_settings').select('*').eq('id', 1).single()
+        ]);
+        state.olympiads = o.data || [];
+        state.videos = v.data || [];
+        state.resources = r.data || [];
+        state.settings = s.data || DEMO.settings;
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderOlympiads();
+      renderVideos();
+      renderResources();
+      renderAdminList();
+      fillSettingsForm();
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const s = state.settings;
+      document.getElementById('hero-title').textContent = s.welcome_title || 'Олимпиадный Хаб';
+      document.getElementById('hero-subtitle').textContent = s.welcome_subtitle || '';
+      document.getElementById('hero-chat-link').href = s.chat_url || '#';
+      document.getElementById('potd-question').textContent = s.potd_question || '';
+      document.getElementById('potd-hint').textContent = s.potd_hint || '';
+      document.getElementById('potd-solution').textContent = s.potd_solution || '';
+
+      const upcoming = state.olympiads
+        .filter(o => new Date(o.deadline) >= new Date().setHours(0,0,0,0))
+        .slice(0, 3);
+
+      document.getElementById('upcoming-deadlines').innerHTML = upcoming.length
+        ? upcoming.map(o => {
+            const d = daysLeft(o.deadline);
+            return `
+              <a href="${esc(o.url)}" target="_blank" class="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 transition">
+                <div>
+                  <div class="font-semibold text-sm">${esc(o.title)}</div>
+                  <div class="text-xs text-slate-500">${esc(o.subject)} • ${esc(o.format)}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-medium ${d.cls}">${d.text}</span>
+              </a>`;
+          }).join('')
+        : '<p class="text-sm text-slate-500">Ближайших дедлайнов пока нет.</p>';
+    }
+
+    function toggleFav(id) {
+      state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : [...state.favs, id];
+      localStorage.setItem('olymp_favs', JSON.stringify(state.favs));
+      renderOlympiads();
+    }
+
+    function toggleFavFilter() {
+      state.onlyFavs = !state.onlyFavs;
+      document.getElementById('olymp-fav-btn').classList.toggle('border-amber-500', state.onlyFavs);
+      document.getElementById('olymp-fav-btn').classList.toggle('text-amber-500', state.onlyFavs);
+      renderOlympiads();
+    }
+
+    function renderOlympiads() {
+      const q = document.getElementById('olymp-search').value.toLowerCase();
+      const cost = document.getElementById('olymp-filter-cost').value;
+      const fmt = document.getElementById('olymp-filter-format').value;
+
+      const list = state.olympiads.filter(o => {
+        if (q && !(`${o.title} ${o.subject}`).toLowerCase().includes(q)) return false;
+        if (cost === 'free' && !o.is_free) return false;
+        if (cost === 'paid' && o.is_free) return false;
+        if (fmt !== 'all' && o.format !== fmt) return false;
+        if (state.onlyFavs && !state.favs.includes(o.id)) return false;
+        return true;
+      });
+
+      document.getElementById('olympiads-grid').innerHTML = list.length
+        ? list.map(o => {
+            const d = daysLeft(o.deadline);
+            const isFav = state.favs.includes(o.id);
+            return `
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <span class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-indigo-500/15 text-indigo-500">${esc(o.subject)}</span>
+                    <button onclick="toggleFav(${o.id})" class="${isFav ? 'text-amber-400' : 'text-slate-400 hover:text-amber-400'}">
+                      <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400' : ''}"></i>
+                    </button>
+                  </div>
+                  <h3 class="font-bold text-base mb-1">${esc(o.title)}</h3>
+                  <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">${esc(o.description)}</p>
+                  <div class="flex flex-wrap gap-1.5 text-xs">
+                    <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${esc(o.format)}</span>
+                    <span class="px-2 py-0.5 rounded ${o.is_free ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}">${o.is_free ? 'Бесплатно' : 'Платно'}</span>
+                    <span class="px-2 py-0.5 rounded ${d.cls}">${d.text}</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                  <span class="text-slate-500">Тур: ${esc(o.event_date)}</span>
+                  <a href="${esc(o.url)}" target="_blank" class="font-semibold text-indigo-500 hover:underline">Перейти →</a>
+                </div>
+              </div>`;
+          }).join('')
+        : '<p class="text-slate-500 col-span-full">Ничего не найдено.</p>';
+      lucide.createIcons();
+    }
+
+    function renderVideos() {
+      const q = document.getElementById('video-search').value.toLowerCase();
+      const list = state.videos.filter(v => (`${v.title} ${v.tag}`).toLowerCase().includes(q));
+
+      document.getElementById('videos-grid').innerHTML = list.length
+        ? list.map(v => {
+            const yt = v.video_type === 'youtube' ? getYoutubeEmbed(v.video_url) : null;
+            const player = yt
+              ? `<iframe class="w-full aspect-video rounded-xl" src="${yt}" allowfullscreen></iframe>`
+              : `<video controls class="w-full aspect-video rounded-xl bg-black" src="${esc(v.video_url)}"></video>`;
+            return `
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                ${player}
+                <div>
+                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-violet-500/15 text-violet-400">${esc(v.tag)}</span>
+                  <h3 class="font-bold text-base mt-1">${esc(v.title)}</h3>
+                  <p class="text-sm text-slate-500 mt-1">${esc(v.description)}</p>
+                </div>
+              </div>`;
+          }).join('')
+        : '<p class="text-slate-500 col-span-full">Видео пока нет.</p>';
+    }
+
+    function toggleResDone(id) {
+      state.doneRes = state.doneRes.includes(id) ? state.doneRes.filter(x => x !== id) : [...state.doneRes, id];
+      localStorage.setItem('res_done', JSON.stringify(state.doneRes));
+      renderResources();
+    }
+
+    function renderResources() {
+      const q = document.getElementById('res-search').value.toLowerCase();
+      const list = state.resources.filter(r => (`${r.title} ${r.tag}`).toLowerCase().includes(q));
+      const total = state.resources.length;
+      const done = state.resources.filter(r => state.doneRes.includes(r.id)).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById('resources-progress-text').textContent = `Изучено ${done} из ${total} материалов (${pct}%)`;
+      document.getElementById('resources-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('resources-list').innerHTML = list.map(r => {
+        const checked = state.doneRes.includes(r.id);
+        return `
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-start gap-3">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleResDone(${r.id})" class="mt-1 w-4 h-4 accent-emerald-500 cursor-pointer" />
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <a href="${esc(r.url)}" target="_blank" class="font-semibold hover:text-indigo-500 ${checked ? 'line-through text-slate-500' : ''}">${esc(r.title)} ↗</a>
+                <span class="px-2 py-0.5 rounded text-xs bg-slate-100 dark:bg-slate-800">${esc(r.tag)}</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-1">${esc(r.description)}</p>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ================= АДМИНКА =================
+    async function checkAuth() {
+      if (!isConfigured) return;
+      const { data } = await sb.auth.getSession();
+      state.user = data.session?.user || null;
+      document.getElementById('admin-login-box').classList.toggle('hidden', !!state.user);
+      document.getElementById('admin-panel').classList.toggle('hidden', !state.user);
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      if (!isConfigured) return alert('Сначала вставьте ключи Supabase в index.html');
+      const email = document.getElementById('admin-email').value;
+      const password = document.getElementById('admin-password').value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      const errEl = document.getElementById('login-error');
+      if (error) { errEl.textContent = 'Неверный email или пароль'; errEl.classList.remove('hidden'); }
+      else { errEl.classList.add('hidden'); await checkAuth(); }
+    }
+
+    async function handleLogout() {
+      await sb.auth.signOut();
+      await checkAuth();
+    }
+
+    function toggleVideoInput(type) {
+      document.getElementById('video-url-input').classList.toggle('hidden', type === 'upload');
+      document.getElementById('video-file-input').classList.toggle('hidden', type !== 'upload');
+    }
+
+    async function uploadToStorage(file, folder) {
+      const ext = file.name.split('.').pop();
+      const path = `${folder}/${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('media').upload(path, file);
+      if (error) throw error;
+      return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+    }
+
+    async function addOlympiad(e) {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const { error } = await sb.from('olympiads').insert({
+        title: f.get('title'), subject: f.get('subject'), level: f.get('level') || 'Средний',
+        deadline: f.get('deadline'), event_date: f.get('event_date'),
+        format: f.get('format'), is_free: f.get('is_free') === 'true',
+        url: f.get('url'), description: f.get('description')
+      });
+      if (error) return alert('Ошибка: ' + error.message);
+      e.target.reset();
+      await loadData();
+      alert('Олимпиада добавлена!');
+    }
+
+    async function addVideo(e) {
+      e.preventDefault();
+      const btn = document.getElementById('video-submit-btn');
+      btn.disabled = true; btn.textContent = 'Загрузка...';
+      try {
+        const f = new FormData(e.target);
+        const type = f.get('video_type');
+        let finalUrl = f.get('video_url');
+        if (type === 'upload') {
+          const file = f.get('video_file');
+          if (!file || !file.size) throw new Error('Выберите видеофайл');
+          finalUrl = await uploadToStorage(file, 'videos');
+        }
+        const { error } = await sb.from('videos').insert({
+          title: f.get('title'), tag: f.get('tag'), description: f.get('description'),
+          video_type: type, video_url: finalUrl
+        });
+        if (error) throw error;
+        e.target.reset();
+        await loadData();
+        alert('Видео опубликовано!');
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Опубликовать видео';
+      }
+    }
+
+    async function addResource(e) {
+      e.preventDefault();
+      try {
+        const f = new FormData(e.target);
+        const pdf = f.get('pdf_file');
+        let finalUrl = f.get('url');
+        if (pdf && pdf.size) finalUrl = await uploadToStorage(pdf, 'pdfs');
+        if (!finalUrl) throw new Error('Укажите ссылку или прикрепите PDF');
+        const { error } = await sb.from('resources').insert({
+          title: f.get('title'), tag: f.get('tag'), description: f.get('description'), url: finalUrl
+        });
+        if (error) throw error;
+        e.target.reset();
+        await loadData();
+        alert('Ресурс добавлен!');
+      } catch (err) { alert('Ошибка: ' + err.message); }
+    }
+
+    function fillSettingsForm() {
+      const s = state.settings;
+      document.getElementById('set-welcome-title').value = s.welcome_title || '';
+      document.getElementById('set-chat-url').value = s.chat_url || '';
+      document.getElementById('set-potd-q').value = s.potd_question || '';
+      document.getElementById('set-potd-h').value = s.potd_hint || '';
+      document.getElementById('set-potd-s').value = s.potd_solution || '';
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const { error } = await sb.from('site_settings').upsert({
+        id: 1,
+        welcome_title: f.get('welcome_title'), chat_url: f.get('chat_url'),
+        potd_question: f.get('potd_question'), potd_hint: f.get('potd_hint'), potd_solution: f.get('potd_solution')
+      });
+      if (error) return alert('Ошибка: ' + error.message);
+      await loadData();
+      alert('Настройки сохранены!');
+    }
+
+    async function deleteItem(table, id) {
+      if (!confirm('Удалить эту запись?')) return;
+      await sb.from(table).delete().eq('id', id);
+      await loadData();
+    }
+
+    function renderAdminList() {
+      const rows = [
+        ...state.olympiads.map(x => ({ t: 'olympiads', label: 'Олимпиада', id: x.id, title: x.title })),
+        ...state.videos.map(x => ({ t: 'videos', label: 'Видео', id: x.id, title: x.title })),
+        ...state.resources.map(x => ({ t: 'resources', label: 'Ресурс', id: x.id, title: x.title }))
+      ];
+      document.getElementById('admin-items-list').innerHTML = rows.map(r => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <span><b class="text-indigo-500">[${r.label}]</b> ${esc(r.title)}</span>
+          <button onclick="deleteItem('${r.t}', ${r.id})" class="text-xs text-rose-500 hover:underline">Удалить</button>
+        </div>`).join('');
+    }
+
+    // Старт
+    initTheme();
+    switchTab('dashboard');
+    checkAuth();
+    loadData();
+  </script>
+</body>
+</html>
